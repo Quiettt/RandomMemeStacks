@@ -19,8 +19,12 @@ if ($Target -eq "all") {
     .\gradlew.bat collectJars --no-daemon
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Host "`nDone! All release JARs are in: $PSScriptRoot\dist\" -ForegroundColor Green
-    Get-ChildItem "$PSScriptRoot\dist\*.jar" | Format-Table Name, Length
+    Write-Host "Packaging pure vanilla Datapacks into dist/..." -ForegroundColor Cyan
+    .\scripts\build-datapacks.ps1
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    Write-Host "`nDone! All release JARs and Datapack ZIPs are in: $PSScriptRoot\dist\" -ForegroundColor Green
+    Get-ChildItem "$PSScriptRoot\dist\*" | Format-Table Name, Length
 } else {
     Write-Host "Building target $Target..." -ForegroundColor Cyan
     .\gradlew.bat "${Target}:build" --no-daemon

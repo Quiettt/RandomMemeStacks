@@ -1,0 +1,10 @@
+{
+  "criteria": {
+    "ate": {
+      "trigger": "minecraft:consume_item"
+    }
+  },
+  "rewards": {
+    "function": "rms:absurd/on_eat"
+  }
+}

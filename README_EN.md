@@ -64,6 +64,29 @@ Prebuilt self-contained JARs (no extra library mods required!) are published on 
 
 ---
 
+## 📦 Pure Vanilla Datapack Edition (No Mod Loader Needed!)
+
+Want to play in **100% pure vanilla Minecraft** without installing Fabric, Forge, or NeoForge? Drop the matching Datapack `.zip` into `saves/<your_world>/datapacks/` and run `/reload`!
+
+| Minecraft Version Range | Datapack Archive (`dist/` & GitHub Releases) |
+|---|---|
+| `1.21` – `1.21.4` | `RandomMemeStacks-Datapack-1.21-1.21.4.zip` |
+| `1.21.5` – `1.21.11` | `RandomMemeStacks-Datapack-1.21.5-1.21.11.zip` |
+| `26.1` – `26.4.1` (Latest) | `RandomMemeStacks-Datapack-26.x.zip` |
+
+### How the Datapack Works (and Vanilla's 99 Cap)
+- **True Per-Stack Random `minecraft:max_stack_size` (`1–99`)**: Rolls like **`67`**, `42`, `69`, `88`, `77`, `66`, `52`, `32`, `25`, `23`, `14`, `99`, and pure wild-random `2–99` apply **real vanilla `minecraft:max_stack_size`**, allowing multiple stacks of the same item in one inventory to hold completely different max stack sizes!
+- **Giant Meme Numbers (`325`, `114514`, `1919810`, `404`, `996`, `2077`, etc.) via Void Compression + Auto-Refill**: Pure vanilla hardcodes `max_stack_size` to `1–99`. Whenever an item rolls a giant meme number `> 99`, the datapack sets its slot cap to `99` AND activates **Void Compression** up to the full rolled cap (`325` / `114,514` / `1,919,810`):
+  - Hold the item and run `/trigger rms_pack` (or click `[📦 Pack]` in `/trigger rms_menu`) to absorb matching items from your inventory into void storage!
+  - Whenever your held stack drops below `64`, it **automatically refills** from void storage while building; run `/trigger rms_unpack` anytime to withdraw items.
+  - *(For native single-slot `114514` stack rendering without compression, use the Mod JAR edition above.)*
+- **Clickable In-Game Chat Control Panel & Live Custom Numbers**:
+  - Run `/trigger rms_menu` (or `/function rms:menu`) to adjust probabilities, toggle absurd easter eggs, reroll your held item (`/trigger rms_reroll`), or spawn a 5-stack multi-cap demo (`/trigger rms_test`).
+  - Add custom numbers live with `/function rms:add {value:514114,weight:15,tier:"SSR",color:"#FFD700",label:"Reverse",flavor:"Custom meme!",tag:"stink"}` or edit `data/rms/function/config_defaults.mcfunction` inside the pack and run `/function rms:reset`.
+- **Includes All Absurd Meme Easter Eggs**: Exact count milestone celebrations + mini-buffs, meme combat crits (including ultra-rare `114514` bonk), meme kill XP bursts, absurd food calorie bursts, and funny death scores.
+
+---
+
 ## ⚙️ Configuration (`config/random_meme_stacks.json`)
 
 On first launch, the mod automatically creates `config/random_meme_stacks.json` (see [config-example/random_meme_stacks.json](config-example/random_meme_stacks.json) for a complete sample). Edit it anytime and run **`/rms reload`** in-game — no restart needed!
