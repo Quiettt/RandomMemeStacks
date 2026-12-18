@@ -20,7 +20,7 @@
     "random_meme_stacks.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=${loader_version}",
+    "fabricloader": ">=0.15.0",
     "minecraft": ">=26.1 <=26.4.9",
     "java": ">=25",
     "fabric-api": "*"
