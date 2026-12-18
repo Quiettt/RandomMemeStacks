@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": ["${mod_authors}"],
+  "license": "${mod_license}",
+  "icon": "assets/random_meme_stacks/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.randommemestacks.fabric.RandomMemeStacksFabric"
+    ],
+    "client": [
+      "io.github.randommemestacks.fabric.RandomMemeStacksFabricClient"
+    ]
+  },
+  "mixins": [
+    "random_meme_stacks.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": ">=1.20 <=1.20.4",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}

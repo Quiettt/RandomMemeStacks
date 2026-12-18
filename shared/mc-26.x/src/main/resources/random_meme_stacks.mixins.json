@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.randommemestacks.mc26.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "DataComponentsMixin",
+    "ItemStackMixin",
+    "ItemStackTemplateMixin",
+    "ContainerMixin",
+    "SlotMixin",
+    "InventoryMixin",
+    "AbstractContainerMenuMixin",
+    "LivingEntityAbsurdMixin",
+    "PlayerAbsurdMixin",
+    "ServerPlayerAbsurdMixin",
+    "PlayerListAbsurdMixin",
+    "BlockDropAbsurdMixin"
+  ],
+  "client": [
+    "GuiGraphicsExtractorMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

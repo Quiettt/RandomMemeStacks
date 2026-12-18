@@ -1,0 +1,43 @@
+plugins {
+    id 'base'
+}
+
+allprojects {
+    group = rootProject.property('mod_group')
+    version = rootProject.property('mod_version')
+
+    repositories {
+        mavenCentral()
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases'
+        }
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+}
+
+tasks.register('collectJars', Copy) {
+    group = 'distribution'
+    description = 'Copies all built mod JARs from every subproject into dist/'
+    into layout.projectDirectory.dir('dist')
+    subprojects.findAll { it.name.startsWith('mc-') }.each { sub ->
+        def jarTaskName = sub.tasks.findByName('remapJar') != null
+                ? 'remapJar'
+                : (sub.tasks.findByName('reobfJar') != null ? 'reobfJar' : 'jar')
+        dependsOn("${sub.path}:${jarTaskName}")
+        from(sub.layout.buildDirectory.dir('libs')) {
+            include '*.jar'
+            exclude '*-sources.jar'
+            exclude '*-dev.jar'
+            exclude '*-javadoc.jar'
+            exclude '*-slim.jar'
+        }
+    }
+}

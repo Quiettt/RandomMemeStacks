@@ -1,0 +1,59 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+base {
+    archivesName = "${mod_id}-fabric-${mc_1_20_1_version}"
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+sourceSets {
+    main {
+        java.srcDirs += rootProject.file('shared/mc-1.20.1/src/main/java')
+        resources.srcDirs += [
+            rootProject.file('shared/common-resources'),
+            rootProject.file('shared/mc-1.20.1/src/main/resources')
+        ]
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mc_1_20_1_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${mc_1_20_1_fabric_api}"
+    implementation project(':core')
+}
+
+processResources {
+    def props = [
+        version          : project.version,
+        mod_id           : mod_id,
+        mod_name         : mod_name,
+        mod_description  : mod_description,
+        mod_authors      : mod_authors,
+        mod_license      : mod_license,
+        minecraft_version: mc_1_20_1_version,
+        loader_version   : fabric_loader_version
+    ]
+    inputs.properties(props)
+    filesMatching('fabric.mod.json') {
+        expand(props)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+jar {
+    dependsOn ':core:classes'
+    from(project(':core').sourceSets.main.output)
+    from(rootProject.file('LICENSE'))
+}

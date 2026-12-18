@@ -1,0 +1,26 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.randommemestacks.mc1201.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "random_meme_stacks.refmap.json",
+  "mixins": [
+    "ItemStackMixin",
+    "FriendlyByteBufMixin",
+    "ContainerMixin",
+    "SlotMixin",
+    "InventoryMixin",
+    "AbstractContainerMenuMixin",
+    "LivingEntityAbsurdMixin",
+    "PlayerAbsurdMixin",
+    "ServerPlayerAbsurdMixin",
+    "PlayerListAbsurdMixin",
+    "BlockDropAbsurdMixin"
+  ],
+  "client": [
+    "GuiGraphicsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

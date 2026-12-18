@@ -1,0 +1,12 @@
+{
+  "mod.random_meme_stacks.name": "Random Meme Stacks",
+  "tooltip.random_meme_stacks.max_stack": "Max Stack Cap: %s",
+  "tooltip.random_meme_stacks.count_progress": "Stack Fill: %s / %s",
+  "tooltip.random_meme_stacks.unrolled": "Max Stack Cap: Unrolled (randomizes on pickup/split)",
+  "msg.random_meme_stacks.rare_roll": "✨ [%s] Your %s rolled a %s stack cap [%s]!",
+  "msg.random_meme_stacks.milestone": "🎉 Meme Milestone! Your %s hit exactly %s [%s]!",
+  "msg.random_meme_stacks.join_lucky": "🎲 [Random Meme Stacks] Today's Lucky Number: %s [%s] (%s) — Use /rms help",
+  "msg.random_meme_stacks.drop_jackpot": "🎰 Jackpot Drop! Mined %s x %s [%s] in one stack!",
+  "msg.random_meme_stacks.crit": "💥 [%s] Dealt %s meme damage to %s!",
+  "msg.random_meme_stacks.xp_bonus": "✨ Absurd XP Bonus! Gained +%s extra XP!"
+}

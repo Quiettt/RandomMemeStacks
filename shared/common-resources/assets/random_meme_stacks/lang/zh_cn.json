@@ -1,0 +1,12 @@
+{
+  "mod.random_meme_stacks.name": "Random Meme Stacks (随机梗数堆叠)",
+  "tooltip.random_meme_stacks.max_stack": "最大堆叠上限: %s",
+  "tooltip.random_meme_stacks.count_progress": "当前堆叠: %s / %s",
+  "tooltip.random_meme_stacks.unrolled": "最大堆叠上限: 待抽取 (进入背包/拆分时随机决定)",
+  "msg.random_meme_stacks.rare_roll": "✨ [%s] 你的 %s 觉醒了 %s 堆叠上限 [%s]！",
+  "msg.random_meme_stacks.milestone": "🎉 触发梗数彩蛋！你的 %s 数量正好达到了 %s [%s]！",
+  "msg.random_meme_stacks.join_lucky": "🎲 [随机梗数堆叠] 今日幸运堆叠数: %s [%s] (%s) — 输入 /rms help 查看指令",
+  "msg.random_meme_stacks.drop_jackpot": "🎰 玄学爆率！挖掘直接爆出 %s 个 %s [%s]！",
+  "msg.random_meme_stacks.crit": "💥 [%s] 你对 %s 打出了 %s 点梗数伤害！",
+  "msg.random_meme_stacks.xp_bonus": "✨ 玄学经验暴击！额外获得 +%s 点经验值！"
+}
