@@ -72,7 +72,11 @@ public abstract class BlockDropAbsurdMixin {
         try {
             int extraCount = Math.max(1, jackpot.count - primary.getCount());
             ItemStack superDrop = primary.copyWithCount(extraCount);
-            MemeStackHelper.applyExactCap(superDrop, Math.max(jackpot.count, MemeStackHelper.getRolledCap(superDrop)), false);
+            if (ConfigManager.get().inventory.lockCapPerItemForDuration) {
+                MemeStackHelper.ensureRolled(superDrop, player);
+            } else {
+                MemeStackHelper.applyExactCap(superDrop, Math.max(jackpot.count, MemeStackHelper.getRolledCap(superDrop)), false);
+            }
             Block.popResource(level, pos, superDrop);
 
             boolean zh = MemeStackHelper.isChineseLanguage();

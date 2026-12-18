@@ -1,6 +1,6 @@
 {
   "_readme": "Random Meme Stacks 配置文件 - 可直接编辑数字列表、权重概率与各种无厘头彩蛋，游戏内输入 /randomstack reload (或 /rms reload) 即可热重载！",
-  "_configVersion": "1.0.0",
+  "_configVersion": "1.1.0",
   "enabled": true,
   "absoluteMinStack": 1,
   "absoluteMaxStack": 10000000,
@@ -25,16 +25,19 @@
     }
   },
   "inventory": {
-    "_hint": "允许同一个物品栏内同时存在不同随机堆叠上限的同类物品；pickupNewCapRollChance 控制捡东西时额外另起一格抽新上限的概率；rerollOnSplitChance 控制右键拆分时重抽上限的概率",
-    "allowDifferentCapsInSameInventory": true,
+    "_hint": "默认开启按物品定时锁定：同一种物品在 capLockDurationSeconds 秒内保持同一随机堆叠上限，不会在物品栏分裂成多个不同上限；不同物品各自拥有独立随机上限，到期后自动刷新。设为 0 表示本次会话内固定不变。",
+    "lockCapPerItemForDuration": true,
+    "capLockDurationSeconds": 600,
+    "syncInventoryStacksToActiveCap": true,
+    "allowDifferentCapsInSameInventory": false,
     "smartMergeOnPickup": true,
-    "pickupNewCapRollChance": 0.3,
-    "rerollOnSplit": true,
-    "rerollOnSplitChance": 0.45,
+    "pickupNewCapRollChance": 0.0,
+    "rerollOnSplit": false,
+    "rerollOnSplitChance": 0.0,
     "rerollOnCraft": true,
     "rerollOnLoot": true,
     "rerollOnCreativeOrGive": true,
-    "allowCrossCapManualMerge": false,
+    "allowCrossCapManualMerge": true,
     "preserveCapOnDrop": true
   },
   "itemFilter": {
@@ -56,6 +59,7 @@
     "countDisplayMode": "AUTO_SCALE",
     "abbreviateAbove": 999999,
     "showTooltip": true,
+    "showLockTimerInTooltip": true,
     "showFlavorInTooltip": true,
     "showProgressBarInTooltip": true,
     "announceRareRolls": true,

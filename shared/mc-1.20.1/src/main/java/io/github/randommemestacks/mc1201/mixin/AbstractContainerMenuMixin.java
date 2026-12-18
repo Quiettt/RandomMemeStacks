@@ -30,21 +30,31 @@ public abstract class AbstractContainerMenuMixin {
         if (clickType == ClickType.PICKUP && button == 1) {
             SplitContext.enterSplit(player);
         }
-        if (ConfigManager.get().enabled
-                && ConfigManager.get().inventory.allowCrossCapManualMerge
-                && clickType == ClickType.PICKUP
-                && button == 0
-                && slotIndex >= 0) {
+        if (ConfigManager.get().enabled && slotIndex >= 0) {
             try {
-                ItemStack carried = this.getCarried();
                 Slot slot = this.getSlot(slotIndex);
-                if (slot != null && !carried.isEmpty() && slot.mayPlace(carried)) {
-                    ItemStack target = slot.getItem();
-                    if (!target.isEmpty()
-                            && !ItemStack.isSameItemSameTags(carried, target)
-                            && MemeStackHelper.isSameBaseItemIgnoringRms(carried, target)
-                            && target.getCount() < target.getMaxStackSize()) {
-                        MemeStackHelper.copyCapMetadata(target, carried);
+                if (slot != null) {
+                    if (ConfigManager.get().inventory.lockCapPerItemForDuration) {
+                        ItemStack carried = this.getCarried();
+                        if (!carried.isEmpty()) {
+                            MemeStackHelper.ensureRolled(carried, player);
+                        }
+                        if (slot.hasItem() && slot.mayPickup(player)) {
+                            MemeStackHelper.ensureRolled(slot.getItem(), player);
+                        }
+                    } else if (ConfigManager.get().inventory.allowCrossCapManualMerge
+                            && clickType == ClickType.PICKUP
+                            && button == 0) {
+                        ItemStack carried = this.getCarried();
+                        if (!carried.isEmpty() && slot.mayPlace(carried)) {
+                            ItemStack target = slot.getItem();
+                            if (!target.isEmpty()
+                                    && !ItemStack.isSameItemSameTags(carried, target)
+                                    && MemeStackHelper.isSameBaseItemIgnoringRms(carried, target)
+                                    && target.getCount() < target.getMaxStackSize()) {
+                                MemeStackHelper.copyCapMetadata(target, carried);
+                            }
+                        }
                     }
                 }
             } catch (IndexOutOfBoundsException ignored) {
@@ -60,7 +70,8 @@ public abstract class AbstractContainerMenuMixin {
                 Slot slot = this.getSlot(slotIndex);
                 if (slot != null && slot.hasItem()) {
                     ItemStack stack = slot.getItem();
-                    if (!MemeStackHelper.isRolled(stack) && ConfigManager.get().inventory.rerollOnLoot) {
+                    if (ConfigManager.get().inventory.lockCapPerItemForDuration
+                            || (!MemeStackHelper.isRolled(stack) && ConfigManager.get().inventory.rerollOnLoot)) {
                         MemeStackHelper.ensureRolled(stack, player);
                     }
                     MemeStackHelper.checkAndCelebrateMilestone(player, stack);

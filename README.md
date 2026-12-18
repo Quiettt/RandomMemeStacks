@@ -5,21 +5,22 @@
 > 📦 **纯原版数据包版（Datapack Edition）**：不想安装 Fabric / Forge / NeoForge？请前往独立的纯原版数据包姊妹仓库 👉 **[Quiettt/RandomMemeStacks-Datapack](https://github.com/Quiettt/RandomMemeStacks-Datapack)**（支持 `1.21` – `26.4.1`，开箱即用！）
 
 一个**好玩又无厘头**的 Minecraft 多版本 × 多加载器模组！  
-让物品的最高堆叠上限从单调的 `64` 彻底放飞成 **`114514`、`67`、`325`、`1919810`、`404`、`996`、`2077`、`65535`** 等几十种热梗数字及纯随机混沌数字——而且**同一个物品栏里可以同时存在多个不同堆叠上限的同类物品**！
+让每种物品的最高堆叠上限从单调的 `64` 彻底放飞成 **`114514`、`67`、`325`、`1919810`、`404`、`996`、`2077`、`65535`** 等几十种热梗数字及纯随机混沌数字——**同一种物品在设定时间内保持统一随机上限（不会在背包里分裂成一堆不同上限），不同物品各自随机、到期自动轮换**！
 
 ---
 
 ## ✨ 核心特性一览
 
-### 1. 同物品栏多上限随机堆叠（核心玩法）
-- **独立每格/每组随机上限**：同一背包里可以同时放着：
-  - 第 1 格：`圆石`（上限 `67` · `[Six Seven / 67梗]`）
-  - 第 2 格：`圆石`（上限 `325` · `[325玄学常数]`）
-  - 第 3 格：`圆石`（上限 `114,514` · `[恶臭之力]`）
-  - 第 4 格：`圆石`（上限 `5,829` · `[纯随机混沌数]`）
-- **丝滑拾取 & 溢出重抽**：
-  - 捡起物品时智能合并到未满的同类堆叠，同时有可调概率（默认 `30%`）另起一格抽取**全新随机上限**；当旧堆叠装满（比如 `67/67`）溢出时，多出来的物品自动抽一个**全新上限**！
-- **右键拆分抽卡**：右键拆分物品时有可调概率（默认 `45%`）让拆出来的一半刷新成全新随机上限！
+### 1. 按物品定时锁定随机堆叠上限（核心玩法）
+- **同种物品定时统一上限，不同物品各自随机**：在锁定周期内（默认 `600` 秒 / 10 分钟，可自由修改或设为 `0` 本次会话永久不变），同一背包里：
+  - `圆石` 统一上限 `114,514`（`[恶臭之力]`）— 无论拾取、合成还是拆分都保持一致，绝不分裂成多个冲突上限！
+  - `泥土` 统一上限 `67`（`[Six Seven / 67梗]`）
+  - `橡木板` 统一上限 `325`（`[325玄学常数]`）
+  - `钻石` 统一上限 `404`（`[Not Found]`）
+- **到期自动轮换 & 安全同步不删物**：
+  - 锁定时间到期后，该物品自动重新抽取全新随机上限，并自动将背包里同类旧堆叠同步到新上限，始终保持统一可合并；若旧堆叠里已有数量超过新上限（如原本叠了 `1000` 个，新上限抽到 `67`），会自动安全保留原有数量，**绝不删除或吞掉任何物品**。
+  - Tooltip 悬停实时显示当前物品上限锁定倒计时（如 `⏳ 该物品上限锁定剩余: 08:42`）。
+  - 如想切回旧版“同种物品在背包里分别有多个不同上限”的混沌模式，只需将配置中 `lockCapPerItemForDuration` 设为 `false`（或执行 `/rms toggle lock`）。
 - **真·突破 64 / 99 限制，存档与联机不丢物品**：
   - **1.20.1**：内置 NBT 突破 `byte`（127）保存上限 + `FriendlyByteBuf` 扩展 `VarInt` 联机同步！
   - **1.21.1 – 26.4.1**：内置突破 `DataComponents.MAX_STACK_SIZE`（99）、`ItemStack.CODEC`（99）及容器上限！
@@ -89,10 +90,10 @@
   - `enableWildRandom` / `wildRandomChance` / `wildRandomMin` / `wildRandomMax` / `wildDistribution`（`LOG_UNIFORM` 或 `UNIFORM`）：按概率生成区间内的**任意纯随机整数**！
   - `globalCapMultiplier`：全局堆叠上限倍率
 - **`inventory`**：
-  - `allowDifferentCapsInSameInventory`：允许同一物品栏共存不同上限
-  - `smartMergeOnPickup` & `pickupNewCapRollChance`：拾取合并 vs 另起一格抽新上限概率
-  - `rerollOnSplit` & `rerollOnSplitChance`：右键拆分时重抽上限概率
-  - `allowCrossCapManualMerge`：是否允许手动把不同上限的两组物品强行合到同一格
+  - `lockCapPerItemForDuration`（默认 `true`）：同种物品在一段时间内保持统一随机堆叠上限，不让单个物品在背包分裂成多种上限
+  - `capLockDurationSeconds`（默认 `600` 秒 / 10 分钟）：单种物品堆叠上限的锁定时长；设为 `0` 表示本次会话内一直不变（直到 `/rms rotate` 或 `/rms reroll`）
+  - `syncInventoryStacksToActiveCap`（默认 `true`）：到期轮换或手动改上限时自动同步背包中该物品的所有堆叠（不删物）
+  - `allowDifferentCapsInSameInventory` / `pickupNewCapRollChance` / `rerollOnSplit`（默认关闭）：仅在关闭 `lockCapPerItemForDuration` 时启用旧版同类多上限混沌模式
 - **`itemFilter`**：
   - `affectStackable64` / `affectStackable16` / `affectUnstackable`（打开后连钻石剑、镐子、不死图腾都能堆到 114514！）
   - `blacklist` / `whitelist`（支持 `*` 通配符）与 `perItemOverrides`（给特定物品绑定专属固定上限或候选列表）
@@ -106,17 +107,19 @@
 | 指令 | 说明 |
 |---|---|
 | `/rms help` | 查看完整指令帮助 |
-| `/rms info` | 查看主手物品当前堆叠数、上限、稀有度与梗标签 |
-| `/rms reroll` | 抽卡！立即为手持物品重新随机抽取一个新的最高堆叠数 |
+| `/rms info` | 查看主手物品当前堆叠数、上限、稀有度、梗标签与锁定剩余时间 |
+| `/rms reroll` | 抽卡！立即刷新该物品类型的统一最高堆叠数并重置锁定计时 |
+| `/rms duration <秒>` | 在线设置单种物品上限锁定时长（如 `/rms duration 300`，设为 `0` 表示本次会话固定） |
+| `/rms rotate` | 立即重置所有物品的锁定计时器并刷新背包内所有物品的随机上限 |
 | `/rms list` | 查看当前随机池内各梗数及实时计算后的出货概率 `%` |
-| `/rms test` | 一键发 5 组同物品但不同上限（`114514`、`67`、`325` + 2 组随机）到背包演示 |
-| `/rms set <数字>` | 强制把主手物品最高堆叠数设为任意正整数（如 `/rms set 114514`） |
+| `/rms test` | 一键发放 5 种不同上限的测试物品（圆石=`114514`、泥土=`67`、橡木板=`325` + 2 种随机） |
+| `/rms set <数字>` | 锁定主手物品类型的最高堆叠数为任意正整数（如 `/rms set 114514`）并同步背包 |
 | `/rms fill` | 直接把主手物品填满到它当前的随机上限 |
 | `/rms add <数字> <权重> <稀有度> <梗名>` | 游戏内在线新增梗数并自动写回配置文件 |
 | `/rms remove <数字>` | 从随机池移除指定数字并保存 |
 | `/rms chance <0~1>` | 在线调整触发随机堆叠的总概率 |
 | `/rms tier <N\|R\|SR\|SSR\|UR> <倍率>` | 在线调整指定稀有度的出货倍率 |
-| `/rms toggle <功能名>` | 在线开关 `master` / `wild` / `split` / `crosscapmerge` / `unstackables` / `absurd` / `milestone` / `crit` / `drop` / `xp` |
+| `/rms toggle <功能名>` | 在线开关 `master` / `lock` / `wild` / `split` / `crosscapmerge` / `unstackables` / `absurd` / `milestone` / `crit` / `drop` / `xp` |
 | `/rms reload` | 热重载 `config/random_meme_stacks.json` |
 
 ---

@@ -8,6 +8,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import io.github.randommemestacks.core.ConfigCommandLogic;
 import io.github.randommemestacks.core.ConfigManager;
+import io.github.randommemestacks.core.ItemCapLockManager;
 import io.github.randommemestacks.core.RandomStackConfig;
 import io.github.randommemestacks.core.StackCapRoller;
 import io.github.randommemestacks.core.StackCountFormatter;
@@ -161,16 +162,36 @@ public final class MemeCommands {
                                     String msg = ConfigCommandLogic.toggleFeature(ctx.getArgument("feature", String.class));
                                     ctx.getSource().sendSuccess(() -> Component.literal("⚙ " + msg).withStyle(ChatFormatting.LIGHT_PURPLE), true);
                                     return 1;
-                                })));
+                                })))
+                .then(Commands.literal("duration")
+                        .requires(requireAdmin())
+                        .then(Commands.argument("seconds", intArg(0, 86400))
+                                .executes(ctx -> {
+                                    String msg = ConfigCommandLogic.setCapLockDuration(ctx.getArgument("seconds", Integer.class));
+                                    ctx.getSource().sendSuccess(() -> Component.literal("⏳ " + msg).withStyle(ChatFormatting.AQUA), true);
+                                    return 1;
+                                })))
+                .then(Commands.literal("rotate")
+                        .requires(requireAdmin())
+                        .executes(ctx -> {
+                            String msg = ConfigCommandLogic.rotateAllItemCaps();
+                            ServerPlayer player = ctx.getSource().getPlayer();
+                            if (player != null) {
+                                MemeStackHelper.syncEntireInventory(player.getInventory(), player);
+                            }
+                            ctx.getSource().sendSuccess(() -> Component.literal("🔄 " + msg).withStyle(ChatFormatting.GOLD), true);
+                            return 1;
+                        }));
     }
 
     private static int sendHelp(CommandSourceStack src) {
         src.sendSuccess(() -> Component.literal("=== 🎲 Random Meme Stacks 指令指南 (/rms) ===").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-        src.sendSuccess(() -> Component.literal("/rms info - 查看手持物品的当前随机堆叠上限与梗标签").withStyle(ChatFormatting.YELLOW), false);
-        src.sendSuccess(() -> Component.literal("/rms reroll - 重新抽卡！随机刷新手持物品的最高堆叠数").withStyle(ChatFormatting.YELLOW), false);
+        src.sendSuccess(() -> Component.literal("/rms info - 查看手持物品的当前随机堆叠上限、梗标签与锁定剩余时间").withStyle(ChatFormatting.YELLOW), false);
+        src.sendSuccess(() -> Component.literal("/rms reroll - 重新抽卡！刷新该物品类型的统一堆叠上限并重置锁定计时").withStyle(ChatFormatting.YELLOW), false);
         src.sendSuccess(() -> Component.literal("/rms list - 查看所有梗数及其当前实时出货概率(%)").withStyle(ChatFormatting.YELLOW), false);
-        src.sendSuccess(() -> Component.literal("/rms test - 一键向背包发放 5 组同物品但不同上限(114514/67/325/随机)的测试堆叠").withStyle(ChatFormatting.AQUA), false);
-        src.sendSuccess(() -> Component.literal("/rms set <数字> / fill - 强制设置手持上限或直接填满整组").withStyle(ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> Component.literal("/rms duration <秒> / rotate - 设置单种物品上限锁定时长(0=本次会话不变)或立即轮换").withStyle(ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> Component.literal("/rms test - 一键向背包发放 5 种不同上限(114514/67/325/随机)的测试物品").withStyle(ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> Component.literal("/rms set <数字> / fill - 锁定手持物品上限或直接填满整组").withStyle(ChatFormatting.AQUA), false);
         src.sendSuccess(() -> Component.literal("/rms add <数字> <权重> <N|R|SR|SSR|UR> <标签> - 在线添加新梗数").withStyle(ChatFormatting.GREEN), false);
         src.sendSuccess(() -> Component.literal("/rms remove <数字> | chance <0~1> | tier <稀有度> <倍率> | toggle <功能> | reload").withStyle(ChatFormatting.GREEN), false);
         return 1;
@@ -189,11 +210,20 @@ public final class MemeCommands {
         }
         int cap = MemeStackHelper.getRolledCap(held);
         StackCapRoller.RollResult desc = StackCapRoller.describeValue(ConfigManager.get(), cap, MemeStackHelper.isWildRoll(held), !MemeStackHelper.isRolled(held));
+        String timerSuffix = "";
+        if (ConfigManager.get().inventory.lockCapPerItemForDuration) {
+            ItemCapLockManager.ActiveItemCap active = ItemCapLockManager.peekActive(MemeStackHelper.getItemId(held));
+            if (active != null) {
+                long rem = active.remainingSeconds(System.currentTimeMillis());
+                timerSuffix = " | 锁定: " + ItemCapLockManager.formatDuration(rem, true);
+            }
+        }
+        final String suffix = timerSuffix;
         src.sendSuccess(() -> Component.literal(
                 "📦 物品: " + held.getHoverName().getString()
                         + " | 数量: " + StackCountFormatter.formatWithCommas(held.getCount())
                         + " / " + StackCountFormatter.formatWithCommas(cap)
-                        + " [" + desc.getLabel(true) + " | " + desc.tier.getCode() + "]"
+                        + " [" + desc.getLabel(true) + " | " + desc.tier.getCode() + "]" + suffix
         ).withStyle(Style.EMPTY.withColor(desc.colorRgb)), false);
         return 1;
     }
@@ -211,7 +241,7 @@ public final class MemeCommands {
         }
         StackCapRoller.RollResult res = MemeStackHelper.rollAndApply(held, player, true);
         if (res != null) {
-            if (held.getCount() > res.maxStack) {
+            if (!ConfigManager.get().inventory.lockCapPerItemForDuration && held.getCount() > res.maxStack) {
                 held.setCount(res.maxStack);
             }
             src.sendSuccess(() -> Component.literal(
@@ -233,9 +263,9 @@ public final class MemeCommands {
             src.sendFailure(Component.literal("请先在主手拿一个物品！"));
             return 0;
         }
-        MemeStackHelper.applyExactCap(held, cap, false);
+        int applied = MemeStackHelper.setAndLockItemCap(held, player, cap);
         src.sendSuccess(() -> Component.literal(
-                "⚡ 已将手持 " + held.getHoverName().getString() + " 的最高堆叠数设置为 " + StackCountFormatter.formatWithCommas(cap)
+                "⚡ 已将 " + held.getHoverName().getString() + " 的最高堆叠数设置为 " + StackCountFormatter.formatWithCommas(applied)
         ).withStyle(ChatFormatting.GOLD), false);
         return 1;
     }
@@ -268,6 +298,27 @@ public final class MemeCommands {
         if (player == null) {
             src.sendFailure(Component.literal("该指令需要玩家执行。"));
             return 0;
+        }
+        if (ConfigManager.get().inventory.lockCapPerItemForDuration) {
+            ItemStack[] fixedItems = {
+                    new ItemStack(Items.COBBLESTONE, 114514),
+                    new ItemStack(Items.DIRT, 67),
+                    new ItemStack(Items.OAK_PLANKS, 325)
+            };
+            int[] demoCaps = {114514, 67, 325};
+            for (int i = 0; i < fixedItems.length; i++) {
+                MemeStackHelper.setAndLockItemCap(fixedItems[i], player, demoCaps[i]);
+                player.getInventory().add(fixedItems[i]);
+            }
+            ItemStack[] randomItems = {new ItemStack(Items.STONE, 16), new ItemStack(Items.SAND, 16)};
+            for (ItemStack s : randomItems) {
+                MemeStackHelper.rollAndApply(s, player, false);
+                player.getInventory().add(s);
+            }
+            src.sendSuccess(() -> Component.literal(
+                    "🎉 已发放 5 种不同堆叠上限的测试物品（圆石=114514、泥土=67、橡木板=325，以及石头/沙子各随机上限）！"
+            ).withStyle(ChatFormatting.GOLD), false);
+            return 1;
         }
         ItemStack template = player.getMainHandItem().isEmpty() ? new ItemStack(Items.COBBLESTONE) : player.getMainHandItem().copyWithCount(1);
         int[] demoCaps = {114514, 67, 325};

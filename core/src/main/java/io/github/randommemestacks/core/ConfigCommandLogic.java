@@ -66,6 +66,23 @@ public final class ConfigCommandLogic {
         return String.format(Locale.US, "已将随机堆叠触发总概率设置为 %.1f%%", cfg.probabilities.rollChance * 100.0);
     }
 
+    public static String setCapLockDuration(int seconds) {
+        RandomStackConfig cfg = ConfigManager.get();
+        cfg.inventory.capLockDurationSeconds = Math.max(0, seconds);
+        cfg.inventory.lockCapPerItemForDuration = true;
+        ConfigManager.save();
+        if (cfg.inventory.capLockDurationSeconds == 0) {
+            return "已将单种物品堆叠锁定时长设置为 0 秒（本次会话内固定不变，直到 /rms rotate 或 /rms reroll）！";
+        }
+        return "已将单种物品堆叠锁定时长设置为 " + cfg.inventory.capLockDurationSeconds + " 秒（"
+                + ItemCapLockManager.formatDuration(cfg.inventory.capLockDurationSeconds, true) + "）！";
+    }
+
+    public static String rotateAllItemCaps() {
+        int cleared = ItemCapLockManager.rotateAll();
+        return "已重置 " + cleared + " 种物品的堆叠锁定计时器！下次拾取或点击物品时将重新抽取新的随机上限。";
+    }
+
     public static String setTierMultiplier(String tierCode, double multiplier) {
         RandomStackConfig cfg = ConfigManager.get();
         MemeTier tier = MemeTier.fromString(tierCode);
@@ -92,6 +109,13 @@ public final class ConfigCommandLogic {
                 cfg.probabilities.enableWildRandom = !cfg.probabilities.enableWildRandom;
                 newState = cfg.probabilities.enableWildRandom;
                 desc = "纯随机混沌数字模式";
+                break;
+            case "lock":
+            case "itemlock":
+            case "timedlock":
+                cfg.inventory.lockCapPerItemForDuration = !cfg.inventory.lockCapPerItemForDuration;
+                newState = cfg.inventory.lockCapPerItemForDuration;
+                desc = "同种物品定时统一堆叠上限";
                 break;
             case "split":
             case "rerollonsplit":
@@ -139,7 +163,7 @@ public final class ConfigCommandLogic {
                 desc = "玄学经验球彩蛋";
                 break;
             default:
-                return "未知开关名: " + featureName + "。可用项: master, wild, split, crosscapmerge, unstackables, absurd, milestone, crit, drop, xp";
+                return "未知开关名: " + featureName + "。可用项: master, lock, wild, split, crosscapmerge, unstackables, absurd, milestone, crit, drop, xp";
         }
         ConfigManager.save();
         return desc + " 已" + (newState ? "开启 (ON)" : "关闭 (OFF)") + "！";

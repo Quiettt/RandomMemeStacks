@@ -213,4 +213,82 @@ class CoreEngineTest {
         assertNotNull(drop);
         assertTrue(drop.count >= 2 && drop.count <= 325);
     }
+
+    @Test
+    void timedItemCapLockKeepsSameItemConsistentAndRotatesAfterDuration() {
+        ItemCapLockManager.rotateAll();
+        RandomStackConfig cfg = new RandomStackConfig();
+        cfg.inventory.lockCapPerItemForDuration = true;
+        cfg.inventory.capLockDurationSeconds = 300;
+        cfg.probabilities.pityRollsForRare = 0;
+        cfg.sanitize();
+
+        Random rng = new Random(114514L);
+        long t0 = 1_000_000L;
+
+        ItemCapLockManager.ActiveItemCap first = ItemCapLockManager.getOrRoll(cfg, "minecraft:cobblestone", 64, 0.0, null, t0, rng);
+        assertTrue(first.freshlyRolled);
+
+        // Within the 300s lock window, the same item MUST keep the exact same cap
+        for (int i = 1; i <= 20; i++) {
+            ItemCapLockManager.ActiveItemCap again = ItemCapLockManager.getOrRoll(
+                    cfg, "minecraft:cobblestone", 64, 0.0, null, t0 + i * 10_000L, rng);
+            assertFalse(again.freshlyRolled);
+            assertEquals(first.rollResult.maxStack, again.rollResult.maxStack);
+        }
+
+        // Different items in the same inventory still get their own independent caps
+        Set<Integer> differentItemCaps = new HashSet<>();
+        for (int i = 0; i < 15; i++) {
+            differentItemCaps.add(ItemCapLockManager.getOrRoll(cfg, "minecraft:item_" + i, 64, 0.0, null, t0 + 5_000L, rng).rollResult.maxStack);
+        }
+        assertTrue(differentItemCaps.size() >= 3, "Different items should roll distinct caps during the same window");
+
+        // After 300s expires, cobblestone rotates to a fresh roll
+        ItemCapLockManager.ActiveItemCap rotated = ItemCapLockManager.getOrRoll(
+                cfg, "minecraft:cobblestone", 64, 0.0, null, t0 + 301_000L, rng);
+        assertTrue(rotated.freshlyRolled, "Cap must rotate once lock duration expires");
+
+        // forceSet pins the item immediately and refreshes lock timer
+        ItemCapLockManager.ActiveItemCap pinned = ItemCapLockManager.forceSet(cfg, "minecraft:cobblestone", 114514, t0 + 305_000L);
+        assertEquals(114514, pinned.rollResult.maxStack);
+        assertEquals(114514, ItemCapLockManager.getOrRoll(cfg, "minecraft:cobblestone", 64, 0.0, null, t0 + 350_000L, rng).rollResult.maxStack);
+
+        // Session-infinite lock (duration == 0) never expires until rotateAll()
+        cfg.inventory.capLockDurationSeconds = 0;
+        ItemCapLockManager.rotateAll();
+        ItemCapLockManager.ActiveItemCap eternal = ItemCapLockManager.getOrRoll(cfg, "minecraft:dirt", 64, 0.0, null, t0, rng);
+        assertEquals(-1L, eternal.remainingSeconds(t0 + 999_999_999L));
+        ItemCapLockManager.ActiveItemCap stillEternal = ItemCapLockManager.getOrRoll(cfg, "minecraft:dirt", 64, 0.0, null, t0 + 999_999_999L, rng);
+        assertFalse(stillEternal.freshlyRolled);
+        assertEquals(eternal.rollResult.maxStack, stillEternal.rollResult.maxStack);
+
+        ItemCapLockManager.rotateAll();
+        assertEquals(0, ItemCapLockManager.activeLockCount());
+    }
+
+    @Test
+    void legacyConfigV100MigratesCleanlyToTimedLockDefaults() {
+        String legacyJson = """
+                {
+                  "_configVersion": "1.0.0",
+                  "enabled": true,
+                  "inventory": {
+                    "allowDifferentCapsInSameInventory": true,
+                    "pickupNewCapRollChance": 0.30,
+                    "rerollOnSplit": true,
+                    "rerollOnSplitChance": 0.45,
+                    "allowCrossCapManualMerge": false
+                  }
+                }
+                """;
+        RandomStackConfig migrated = ConfigManager.fromJson(legacyJson);
+        assertEquals("1.1.0", migrated._configVersion);
+        assertTrue(migrated.inventory.lockCapPerItemForDuration);
+        assertEquals(600, migrated.inventory.capLockDurationSeconds);
+        assertFalse(migrated.inventory.allowDifferentCapsInSameInventory);
+        assertEquals(0.0, migrated.inventory.pickupNewCapRollChance, 1e-9);
+        assertFalse(migrated.inventory.rerollOnSplit);
+        assertTrue(migrated.inventory.allowCrossCapManualMerge);
+    }
 }

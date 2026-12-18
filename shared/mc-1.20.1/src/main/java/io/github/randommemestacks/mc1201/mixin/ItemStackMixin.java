@@ -67,7 +67,7 @@ public abstract class ItemStackMixin {
             return;
         }
         ItemStack self = (ItemStack) (Object) this;
-        if (!self.isEmpty() && !MemeStackHelper.isRolled(self)) {
+        if (!self.isEmpty() && (cfg.inventory.lockCapPerItemForDuration || !MemeStackHelper.isRolled(self))) {
             MemeStackHelper.ensureRolled(self, player);
         }
     }
@@ -79,11 +79,18 @@ public abstract class ItemStackMixin {
             return;
         }
         RandomStackConfig cfg = ConfigManager.get();
-        if (!cfg.enabled || !cfg.inventory.allowDifferentCapsInSameInventory || !cfg.inventory.rerollOnSplit) {
+        if (!cfg.enabled) {
             return;
         }
         ItemStack splitHalf = cir.getReturnValue();
         if (splitHalf == null || splitHalf.isEmpty()) {
+            return;
+        }
+        if (cfg.inventory.lockCapPerItemForDuration) {
+            MemeStackHelper.ensureRolled(splitHalf, splitter);
+            return;
+        }
+        if (!cfg.inventory.allowDifferentCapsInSameInventory || !cfg.inventory.rerollOnSplit) {
             return;
         }
         if (ThreadLocalRandom.current().nextDouble() < cfg.inventory.rerollOnSplitChance) {

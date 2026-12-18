@@ -11,7 +11,7 @@ import java.util.Map;
  */
 public class RandomStackConfig {
     public String _readme = "Random Meme Stacks 配置文件 - 可直接编辑数字列表、权重概率与各种无厘头彩蛋，游戏内输入 /randomstack reload (或 /rms reload) 即可热重载！";
-    public String _configVersion = "1.0.0";
+    public String _configVersion = "1.1.0";
 
     public boolean enabled = true;
     public int absoluteMinStack = 1;
@@ -51,16 +51,19 @@ public class RandomStackConfig {
     }
 
     public static class InventorySettings {
-        public String _hint = "允许同一个物品栏内同时存在不同随机堆叠上限的同类物品；pickupNewCapRollChance 控制捡东西时额外另起一格抽新上限的概率；rerollOnSplitChance 控制右键拆分时重抽上限的概率";
-        public boolean allowDifferentCapsInSameInventory = true;
+        public String _hint = "默认开启按物品定时锁定：同一种物品在 capLockDurationSeconds 秒内保持同一随机堆叠上限，不会在物品栏分裂成多个不同上限；不同物品各自拥有独立随机上限，到期后自动刷新。设为 0 表示本次会话内固定不变。";
+        public boolean lockCapPerItemForDuration = true;
+        public int capLockDurationSeconds = 600;
+        public boolean syncInventoryStacksToActiveCap = true;
+        public boolean allowDifferentCapsInSameInventory = false;
         public boolean smartMergeOnPickup = true;
-        public double pickupNewCapRollChance = 0.30;
-        public boolean rerollOnSplit = true;
-        public double rerollOnSplitChance = 0.45;
+        public double pickupNewCapRollChance = 0.0;
+        public boolean rerollOnSplit = false;
+        public double rerollOnSplitChance = 0.0;
         public boolean rerollOnCraft = true;
         public boolean rerollOnLoot = true;
         public boolean rerollOnCreativeOrGive = true;
-        public boolean allowCrossCapManualMerge = false;
+        public boolean allowCrossCapManualMerge = true;
         public boolean preserveCapOnDrop = true;
     }
 
@@ -98,6 +101,7 @@ public class RandomStackConfig {
         public String countDisplayMode = "AUTO_SCALE";
         public int abbreviateAbove = 999_999;
         public boolean showTooltip = true;
+        public boolean showLockTimerInTooltip = true;
         public boolean showFlavorInTooltip = true;
         public boolean showProgressBarInTooltip = true;
         public boolean announceRareRolls = true;
@@ -192,6 +196,24 @@ public class RandomStackConfig {
         }
         if (inventory == null) {
             inventory = new InventorySettings();
+        }
+        // One-time migration from 1.0.0 -> 1.1.0: switch to unified timed per-item cap locking by default
+        if (_configVersion == null || "1.0.0".equals(_configVersion)) {
+            inventory.lockCapPerItemForDuration = true;
+            if (inventory.capLockDurationSeconds <= 0) {
+                inventory.capLockDurationSeconds = 600;
+            }
+            inventory.syncInventoryStacksToActiveCap = true;
+            inventory.allowDifferentCapsInSameInventory = false;
+            inventory.pickupNewCapRollChance = 0.0;
+            inventory.rerollOnSplit = false;
+            inventory.rerollOnSplitChance = 0.0;
+            inventory.allowCrossCapManualMerge = true;
+            inventory._hint = new InventorySettings()._hint;
+            _configVersion = "1.1.0";
+        }
+        if (inventory.capLockDurationSeconds < 0) {
+            inventory.capLockDurationSeconds = 0;
         }
         inventory.pickupNewCapRollChance = clamp01(inventory.pickupNewCapRollChance);
         inventory.rerollOnSplitChance = clamp01(inventory.rerollOnSplitChance);

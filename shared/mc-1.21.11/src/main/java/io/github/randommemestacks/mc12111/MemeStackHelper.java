@@ -2,6 +2,7 @@ package io.github.randommemestacks.mc12111;
 
 import io.github.randommemestacks.core.AbsurdEventEngine;
 import io.github.randommemestacks.core.ConfigManager;
+import io.github.randommemestacks.core.ItemCapLockManager;
 import io.github.randommemestacks.core.MemeNumberEntry;
 import io.github.randommemestacks.core.MemeTier;
 import io.github.randommemestacks.core.RandomStackConfig;
@@ -103,12 +104,32 @@ public final class MemeStackHelper {
         if (!cfg.enabled) {
             return null;
         }
-        if (isRolled(stack)) {
-            return null;
-        }
         String itemId = getItemId(stack);
         int vanillaMax = getVanillaDefaultMaxStack(stack);
         if (!StackCapRoller.isItemEligible(cfg, itemId, vanillaMax)) {
+            return null;
+        }
+        if (cfg.inventory.lockCapPerItemForDuration) {
+            double luck = player != null ? player.getLuck() : 0.0;
+            UUID uuid = player != null ? player.getUUID() : null;
+            ItemCapLockManager.ActiveItemCap active = ItemCapLockManager.getOrRoll(cfg, itemId, vanillaMax, luck, uuid);
+            int targetCap = active.rollResult.maxStack;
+            int safeCap = Math.max(targetCap, stack.getCount());
+            boolean wild = active.rollResult.wildRoll;
+            if (!isRolled(stack) || getRolledCap(stack) != safeCap || isWildRoll(stack) != wild) {
+                applyExactCap(stack, safeCap, wild);
+            }
+            if (active.freshlyRolled) {
+                if (player instanceof ServerPlayer serverPlayer && cfg.display.announceRareRolls && active.rollResult.tier.isRare()) {
+                    announceRareRoll(serverPlayer, stack, active.rollResult);
+                }
+                if (cfg.inventory.syncInventoryStacksToActiveCap && player != null) {
+                    syncInventoryForItem(player.getInventory(), itemId, targetCap, wild);
+                }
+            }
+            return active.rollResult;
+        }
+        if (isRolled(stack)) {
             return null;
         }
         return rollAndApply(stack, player, false);
@@ -124,14 +145,81 @@ public final class MemeStackHelper {
         double luck = player != null ? player.getLuck() : 0.0;
         UUID uuid = player != null ? player.getUUID() : null;
 
-        StackCapRoller.RollResult result = StackCapRoller.roll(cfg, itemId, vanillaMax, luck, uuid);
-        applyExactCap(stack, result.maxStack, result.wildRoll);
+        StackCapRoller.RollResult result;
+        if (cfg.inventory.lockCapPerItemForDuration) {
+            ItemCapLockManager.ActiveItemCap active = ItemCapLockManager.forceReroll(cfg, itemId, vanillaMax, luck, uuid);
+            result = active.rollResult;
+            int targetCap = result.maxStack;
+            applyExactCap(stack, Math.max(targetCap, stack.getCount()), result.wildRoll);
+            if (cfg.inventory.syncInventoryStacksToActiveCap && player != null) {
+                syncInventoryForItem(player.getInventory(), itemId, targetCap, result.wildRoll);
+            }
+        } else {
+            result = StackCapRoller.roll(cfg, itemId, vanillaMax, luck, uuid);
+            applyExactCap(stack, result.maxStack, result.wildRoll);
+        }
 
         if (player instanceof ServerPlayer serverPlayer && cfg.display.announceRareRolls
                 && (result.tier.isRare() || announceAlwaysIfRare && result.tier.getRank() >= MemeTier.SR.getRank())) {
             announceRareRoll(serverPlayer, stack, result);
         }
         return result;
+    }
+
+    public static int setAndLockItemCap(ItemStack stack, Player player, int cap) {
+        if (stack == null || stack.isEmpty()) {
+            return Math.max(1, cap);
+        }
+        RandomStackConfig cfg = ConfigManager.get();
+        String itemId = getItemId(stack);
+        if (cfg.inventory.lockCapPerItemForDuration) {
+            ItemCapLockManager.ActiveItemCap pinned = ItemCapLockManager.forceSet(cfg, itemId, cap);
+            int targetCap = pinned.rollResult.maxStack;
+            applyExactCap(stack, Math.max(targetCap, stack.getCount()), false);
+            if (cfg.inventory.syncInventoryStacksToActiveCap && player != null) {
+                syncInventoryForItem(player.getInventory(), itemId, targetCap, false);
+            }
+            return targetCap;
+        }
+        int clamped = StackCapRoller.clampCap(cfg, cap);
+        applyExactCap(stack, clamped, false);
+        return clamped;
+    }
+
+    public static void syncInventoryForItem(Inventory inventory, String itemId, int targetCap, boolean wild) {
+        if (inventory == null || itemId == null) {
+            return;
+        }
+        boolean changed = false;
+        int totalSlots = inventory.getContainerSize();
+        for (int i = 0; i < totalSlots; i++) {
+            ItemStack existing = inventory.getItem(i);
+            if (existing.isEmpty() || !itemId.equals(getItemId(existing))) {
+                continue;
+            }
+            int safeCap = Math.max(targetCap, existing.getCount());
+            if (!isRolled(existing) || getRolledCap(existing) != safeCap || isWildRoll(existing) != wild) {
+                applyExactCap(existing, safeCap, wild);
+                changed = true;
+            }
+        }
+        if (changed) {
+            inventory.setChanged();
+        }
+    }
+
+    public static void syncEntireInventory(Inventory inventory, Player player) {
+        if (inventory == null || player == null) {
+            return;
+        }
+        int totalSlots = inventory.getContainerSize();
+        for (int i = 0; i < totalSlots; i++) {
+            ItemStack existing = inventory.getItem(i);
+            if (!existing.isEmpty()) {
+                ensureRolled(existing, player);
+            }
+        }
+        inventory.setChanged();
     }
 
     public static void applyExactCap(ItemStack stack, int cap, boolean wild) {
@@ -216,6 +304,44 @@ public final class MemeStackHelper {
         int vanillaMax = getVanillaDefaultMaxStack(incoming);
         if (!StackCapRoller.isItemEligible(cfg, itemId, vanillaMax)) {
             return false;
+        }
+
+        if (cfg.inventory.lockCapPerItemForDuration) {
+            StackCapRoller.RollResult active = ensureRolled(incoming, player);
+            int targetCap = active != null ? active.maxStack : getRolledCap(incoming);
+            boolean wild = active != null ? active.wildRoll : isWildRoll(incoming);
+            if (cfg.inventory.syncInventoryStacksToActiveCap) {
+                syncInventoryForItem(inventory, itemId, targetCap, wild);
+            }
+            for (int i = 0; i < Math.min(36, inventory.getContainerSize()); i++) {
+                ItemStack existing = inventory.getItem(i);
+                if (!existing.isEmpty() && isSameBaseItemIgnoringRms(existing, incoming)) {
+                    int space = existing.getMaxStackSize() - existing.getCount();
+                    if (space > 0) {
+                        int toMove = Math.min(space, incoming.getCount());
+                        existing.grow(toMove);
+                        incoming.shrink(toMove);
+                        inventory.setChanged();
+                        checkAndCelebrateMilestone(player, existing);
+                        if (incoming.isEmpty()) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            while (!incoming.isEmpty()) {
+                int empty = findEmptyMainSlot(inventory);
+                if (empty < 0) {
+                    break;
+                }
+                int put = Math.min(targetCap, incoming.getCount());
+                ItemStack placed = incoming.copyWithCount(put);
+                applyExactCap(placed, targetCap, wild);
+                inventory.setItem(empty, placed);
+                incoming.shrink(put);
+                checkAndCelebrateMilestone(player, placed);
+            }
+            return incoming.isEmpty();
         }
 
         boolean alreadyRolled = isRolled(incoming);
@@ -443,9 +569,19 @@ public final class MemeStackHelper {
                 return;
             }
             boolean zh = isChineseLanguage();
-            lines.add(Component.literal(
-                    zh ? "🎲 最大堆叠上限: 待抽取 (进入背包/拆分时随机决定)" : "🎲 Max Stack Cap: Unrolled (randomizes on pickup/split)"
-            ).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            String hint;
+            if (cfg.inventory.lockCapPerItemForDuration) {
+                String dur = ItemCapLockManager.formatDuration(
+                        cfg.inventory.capLockDurationSeconds <= 0 ? -1L : cfg.inventory.capLockDurationSeconds, zh);
+                hint = zh
+                        ? "🎲 最大堆叠上限: 待抽取 (同种物品锁定 " + dur + ")"
+                        : "🎲 Max Stack Cap: Unrolled (locked per item: " + dur + ")";
+            } else {
+                hint = zh
+                        ? "🎲 最大堆叠上限: 待抽取 (进入背包/拆分时随机决定)"
+                        : "🎲 Max Stack Cap: Unrolled (randomizes on pickup/split)";
+            }
+            lines.add(Component.literal(hint).withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
             return;
         }
 
@@ -467,6 +603,20 @@ public final class MemeStackHelper {
             lines.add(Component.literal(
                     "  " + bar + " (" + StackCountFormatter.formatWithCommas(stack.getCount()) + " / " + capStr + ")"
             ).withStyle(ChatFormatting.GRAY));
+        }
+
+        if (cfg.inventory.lockCapPerItemForDuration && cfg.display.showLockTimerInTooltip) {
+            ItemCapLockManager.ActiveItemCap active = ItemCapLockManager.peekActive(getItemId(stack));
+            if (active != null) {
+                long rem = active.remainingSeconds(System.currentTimeMillis());
+                String remText = ItemCapLockManager.formatDuration(rem, zh);
+                lines.add(Component.literal(
+                        rem < 0L
+                                ? (zh ? "  ⏳ 本次会话内该物品上限保持不变" : "  ⏳ Cap locked for this item all session")
+                                : (zh ? "  ⏳ 该物品上限锁定剩余: " + remText + " (到期后重随)"
+                                        : "  ⏳ Item cap locked: " + remText + " left (rotates on expiry)")
+                ).withStyle(ChatFormatting.AQUA));
+            }
         }
 
         if (cfg.display.showFlavorInTooltip) {

@@ -5,21 +5,22 @@
 > 📦 **Pure Vanilla Datapack Edition**: Prefer playing without Fabric / Forge / NeoForge? Visit the dedicated Datapack companion repository 👉 **[Quiettt/RandomMemeStacks-Datapack](https://github.com/Quiettt/RandomMemeStacks-Datapack)** (Minecraft `1.21` – `26.4.1`, zero mod loader needed!)
 
 A **fun, delightfully absurd** multi-version × multi-loader Minecraft mod!  
-Break free from the boring `64` stack limit and randomize every item stack's max stack size into **`114514`, `67`, `325`, `1919810`, `404`, `996`, `2077`, `65535`**, 35+ curated meme numbers, and pure wild-random chaos integers — while allowing **multiple different random max stack sizes for the same item inside the same inventory**!
+Break free from the boring `64` stack limit and randomize each item type's max stack size into **`114514`, `67`, `325`, `1919810`, `404`, `996`, `2077`, `65535`**, 35+ curated meme numbers, and pure wild-random chaos integers — with **timed per-item cap locking** so each item keeps one consistent random cap for a configurable period (no inventory clutter from duplicate caps of the same item!) while different items each roll their own caps and rotate automatically on expiry!
 
 ---
 
 ## ✨ Key Features
 
-### 1. Per-Stack Random Max Stack Sizes in the Same Inventory (Core Mechanic)
-- **Independent Cap Per Stack**: A single inventory can hold multiple stacks of the exact same item with totally different rolled max stack sizes, e.g.:
-  - Slot 1: `Cobblestone` (max `67` · `[Six Seven]`)
-  - Slot 2: `Cobblestone` (max `325` · `[325 Lucky Constant]`)
-  - Slot 3: `Cobblestone` (max `114,514` · `[The Stinky Number]`)
-  - Slot 4: `Cobblestone` (max `5,829` · `[Wild Chaos Roll]`)
-- **Smart Pickup, Overflow & Split Rerolls**:
-  - Picking up items merges cleanly into existing unfilled stacks while also giving a configurable chance (`pickupNewCapRollChance`, default `30%`) to open a new slot with a freshly rolled cap; when an existing stack fills up (e.g., `67/67`), overflow automatically rolls a brand-new cap!
-  - **Right-click splitting** has a configurable chance (`rerollOnSplitChance`, default `45%`) to assign a fresh random cap to the split-off half!
+### 1. Timed Per-Item Unified Random Max Stack Sizes (Core Mechanic)
+- **Consistent Cap Per Item Type, Diverse Caps Across Items**: During its lock window (default `600s` / 10 minutes, configurable or `0` for session-fixed), every stack of the same item shares one unified random cap so it stacks cleanly without splitting into many conflicting caps, while different items each roll their own caps:
+  - `Cobblestone` → unified max `114,514` (`[The Stinky Number]`)
+  - `Dirt` → unified max `67` (`[Six Seven]`)
+  - `Oak Planks` → unified max `325` (`[325 Lucky Constant]`)
+  - `Diamond` → unified max `404` (`[404 Not Found]`)
+- **Automatic Timed Rotation & Lossless Inventory Sync**:
+  - When an item's lock timer expires, it automatically rolls a fresh random cap and syncs existing stacks of that item in your inventory so they continue stacking together cleanly. If an existing stack already holds more items than the new cap (e.g., `1000` items when the new cap rolls `67`), the stack safely keeps its count without ever deleting items.
+  - Hover tooltips show the live remaining lock countdown (`⏳ Item cap locked: 08:42 left`).
+  - Want the optional legacy chaos mode where one item can split into multiple different caps? Set `lockCapPerItemForDuration` to `false` (or run `/rms toggle lock`).
 - **True Bypass Beyond 64 / 99 / 127 (Save & Multiplayer Safe)**:
   - **MC 1.20.1**: Bypasses vanilla NBT signed `byte` (`127`) count cap and adds `VarInt` network synchronization in `FriendlyByteBuf`.
   - **MC 1.21.1 – 26.4.1**: Widens `DataComponents.MAX_STACK_SIZE` (99), `ItemStack.CODEC` / `ItemStackTemplate` (99), and container limits while preserving vanilla single-item slots (armor, brewing stands, jukeboxes, etc.).
@@ -91,10 +92,10 @@ On first launch, the mod automatically creates `config/random_meme_stacks.json` 
   - `enableWildRandom` / `wildRandomChance` / `wildRandomMin` / `wildRandomMax` / `wildDistribution` (`LOG_UNIFORM` or `UNIFORM`): Rolls completely arbitrary random integers in your chosen range.
   - `globalCapMultiplier`: Scales every rolled cap globally.
 - **`inventory`**:
-  - `allowDifferentCapsInSameInventory`: Allow multiple differently-capped stacks of the same item in one inventory.
-  - `smartMergeOnPickup` & `pickupNewCapRollChance`: Balance smooth stacking with frequent multi-cap variety.
-  - `rerollOnSplit` & `rerollOnSplitChance`: Right-click stack splitting can roll a fresh cap.
-  - `allowCrossCapManualMerge`: When `true`, dragging stack A onto stack B adopts stack B's cap.
+  - `lockCapPerItemForDuration` (default `true`): Keeps one unified random max stack size per item type during the lock window instead of splitting a single item into multiple caps in the inventory.
+  - `capLockDurationSeconds` (default `600` = 10 min): How long an item's cap remains fixed before rotating (`0` = locked for the entire session until `/rms rotate` or `/rms reroll`).
+  - `syncInventoryStacksToActiveCap` (default `true`): Syncs existing inventory stacks of an item to its active cap safely (never deleting items).
+  - `allowDifferentCapsInSameInventory` / `pickupNewCapRollChance` / `rerollOnSplit` (off by default): Optional legacy chaos-mode settings when `lockCapPerItemForDuration` is `false`.
 - **`itemFilter`**:
   - `affectStackable64` / `affectStackable16` / `affectUnstackable` (flip to `true` to stack `114514` diamond swords or totems!).
   - `blacklist` / `whitelist` with `*` wildcard support (shulker boxes & bundles blacklisted by default) + `perItemOverrides` for pinning fixed caps or custom pools to specific item IDs.
@@ -108,17 +109,19 @@ On first launch, the mod automatically creates `config/random_meme_stacks.json` 
 | Command | Description |
 |---|---|
 | `/rms help` | Show command usage guide |
-| `/rms info` | Inspect held item's current count, max stack cap, tier, and meme label |
-| `/rms reroll` | Gacha-reroll the held item's max stack size on the spot |
+| `/rms info` | Inspect held item's current count, max stack cap, tier, meme label, and lock countdown |
+| `/rms reroll` | Gacha-reroll the held item type's unified max stack size and reset its lock timer |
+| `/rms duration <seconds>` | Set per-item cap lock duration live (e.g., `/rms duration 300`; `0` = session-locked) |
+| `/rms rotate` | Clear all active item lock timers and immediately roll fresh caps for your inventory |
 | `/rms list` | Display all enabled meme numbers with live calculated drop probabilities (%) |
-| `/rms test` | Demo command: gives 5 stacks of the same item with different caps (`114514`, `67`, `325` + 2 random rolls) |
-| `/rms set <number>` | Force held item's max stack size to any integer (e.g., `/rms set 114514`) |
+| `/rms test` | Demo command: gives 5 different items with distinct caps (`114514`, `67`, `325` + 2 random rolls) |
+| `/rms set <number>` | Lock held item type's max stack size to any integer (e.g., `/rms set 114514`) and sync inventory |
 | `/rms fill` | Fill held item directly up to its rolled max stack size |
 | `/rms add <value> <weight> <N\|R\|SR\|SSR\|UR> <label>` | Add or update a meme number live and save to JSON |
 | `/rms remove <value>` | Remove a number from the random pool and save |
 | `/rms chance <0..1>` | Adjust overall random-cap trigger probability live |
 | `/rms tier <N\|R\|SR\|SSR\|UR> <multiplier>` | Adjust a rarity tier's weight multiplier live |
-| `/rms toggle <feature>` | Toggle `master`, `wild`, `split`, `crosscapmerge`, `unstackables`, `absurd`, `milestone`, `crit`, `drop`, or `xp` |
+| `/rms toggle <feature>` | Toggle `master`, `lock`, `wild`, `split`, `crosscapmerge`, `unstackables`, `absurd`, `milestone`, `crit`, `drop`, or `xp` |
 | `/rms reload` | Hot-reload `config/random_meme_stacks.json` without restarting |
 
 ---

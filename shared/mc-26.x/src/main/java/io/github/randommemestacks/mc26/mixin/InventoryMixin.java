@@ -51,7 +51,7 @@ public abstract class InventoryMixin {
         if (!ConfigManager.get().enabled || !ConfigManager.get().inventory.rerollOnCreativeOrGive) {
             return;
         }
-        if (!MemeStackHelper.isRolled(stack)) {
+        if (ConfigManager.get().inventory.lockCapPerItemForDuration || !MemeStackHelper.isRolled(stack)) {
             MemeStackHelper.ensureRolled(stack, this.player);
         }
     }
