@@ -1,6 +1,8 @@
 # 🎲 Random Meme Stacks（随机梗数堆叠）
 
 > 🌐 **语言 / Language**：**中文** | [English](README_EN.md)
+>
+> 📦 **纯原版数据包版（Datapack Edition）**：不想安装 Fabric / Forge / NeoForge？请前往独立的纯原版数据包姊妹仓库 👉 **[Quiettt/RandomMemeStacks-Datapack](https://github.com/Quiettt/RandomMemeStacks-Datapack)**（支持 `1.21` – `26.4.1`，开箱即用！）
 
 一个**好玩又无厘头**的 Minecraft 多版本 × 多加载器模组！  
 让物品的最高堆叠上限从单调的 `64` 彻底放飞成 **`114514`、`67`、`325`、`1919810`、`404`、`996`、`2077`、`65535`** 等几十种热梗数字及纯随机混沌数字——而且**同一个物品栏里可以同时存在多个不同堆叠上限的同类物品**！
@@ -62,26 +64,14 @@
 
 ---
 
-## 📦 纯原版数据包版（Datapack，无需安装任何模组加载器！）
+## 📦 纯原版数据包版（独立姊妹仓库）
 
-不想装 Fabric / Forge / NeoForge？可以直接使用纯原版数据包版，放入存档的 `saves/<你的世界>/datapacks/` 后输入 `/reload` 即可开玩！
+不想装 Fabric / Forge / NeoForge？本项目已单独维护纯原版数据包版仓库：  
+👉 **[https://github.com/Quiettt/RandomMemeStacks-Datapack](https://github.com/Quiettt/RandomMemeStacks-Datapack)**（[点击直接下载 Release ZIP](https://github.com/Quiettt/RandomMemeStacks-Datapack/releases)）
 
-| 兼容 Minecraft 版本 | 数据包文件（位于 `dist/` & GitHub Release） |
-|---|---|
-| `1.21` – `1.21.4` | `RandomMemeStacks-Datapack-1.21-1.21.4.zip` |
-| `1.21.5` – `1.21.11` | `RandomMemeStacks-Datapack-1.21.5-1.21.11.zip` |
-| `26.1` – `26.4.1`（最新） | `RandomMemeStacks-Datapack-26.x.zip` |
-
-### 数据包核心能力与原版限制说明
-- **同物品栏多随机上限原生生效（1 ~ 99）**：`67`、`42`、`69`、`88`、`77`、`66`、`52`、`32`、`25`、`23`、`14`、`99` 以及纯随机 `2~99` 均为**真实原版 `minecraft:max_stack_size`**，同一背包里可同时共存多个不同上限的同类物品！
-- **超过 99 的超大梗数（`325` / `114514` / `1919810` / `404` / `996` / `2077` 等）— 虚空压缩扩容 + 自动补货**：因纯原版引擎将单格上限硬编码限制在 `99`，抽到超过 99 的梗数时会自动将单格设为 `99` 并开启**虚空压缩扩容**：
-  - 手持物品输入 `/trigger rms_pack`（或在菜单里点 `[📦 虚空吸入]`），可将背包同类物品吸入虚空库存，最高存至完整 **`114,514`** / **`325`** / **`1,919,810`**！
-  - 建筑/消耗时数量低于 `64` 会**自动从虚空库存无感补货回主手**，也可 `/trigger rms_unpack` 取出。
-  - *(如需单格原生突破 99 直接在物品栏数字上显示 `114514`，请使用上方的 Mod JAR 版本。)*
-- **游戏内可点击聊天控制面板 & 在线加梗**：
-  - `/trigger rms_menu` 或 `/function rms:menu`：打开可点击面板，一键调概率、开关彩蛋、重抽手持上限、发 5 组不同上限测试背包（`/trigger rms_test`）。
-  - `/function rms:add {value:514114,weight:15,tier:"SSR",color:"#FFD700",label:"反转恶臭",flavor:"这波反转有味道",tag:"stink"}`：在线新增自定义梗数；也可直接编辑数据包内 `data/rms/function/config_defaults.mcfunction` 后 `/function rms:reset` 生效。
-- **内置全套无厘头彩蛋**：堆叠数量精准命中里程碑（+搞笑微 Buff）、攻击梗数暴击（含 `0.2%` 触发 `114514` 精神伤害）、击杀玄学经验暴击、吃食物离谱热量暴击、阵亡离谱评分。
+- 支持 Minecraft `1.21 – 1.21.4`、`1.21.5 – 1.21.11` 与 `26.1 – 26.4.1`，放入 `saves/<世界>/datapacks/` 后 `/reload` 即玩；
+- 原版 `1–99` 上限原生生效，超过 `99` 的超大梗数（`325` / `114514` / `1919810`）通过虚空压缩扩容 + 自动补货实现；
+- 若希望**单格直接原生突破 99 显示 `114514`** 或游玩 **`1.20.1`**，请继续使用本仓库的模组版 JAR。
 
 ---
 
