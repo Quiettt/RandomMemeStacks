@@ -13,9 +13,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -29,16 +28,24 @@ import java.util.concurrent.ThreadLocalRandom;
 @Mixin(ItemStack.class)
 public abstract class ItemStackMixin {
 
-    @ModifyConstant(method = "lambda$static$1", constant = @Constant(intValue = 99), require = 0)
-    private static int rms$widenCountCodec(int vanillaMax) {
-        return 1_000_000_000;
+    @ModifyArg(
+            method = "lambda$static$1",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/ExtraCodecs;intRange(II)Lcom/mojang/serialization/Codec;"),
+            index = 1,
+            require = 0
+    )
+    private static int rms$widenCountCodec(int currentMax) {
+        return Math.max(currentMax, 1_000_000_000);
     }
 
-    @Inject(method = "validateComponents", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "validateComponents", at = @At("RETURN"), cancellable = true, require = 0)
     private static void rms$allowStackableToolsWhenEnabled(DataComponentMap components, CallbackInfoReturnable<DataResult<?>> cir) {
         RandomStackConfig cfg = ConfigManager.get();
         if (cfg.enabled && cfg.itemFilter.affectUnstackable) {
-            cir.setReturnValue(DataResult.success(com.mojang.datafixers.util.Unit.INSTANCE));
+            DataResult<?> result = cir.getReturnValue();
+            if (result != null && result.isError()) {
+                cir.setReturnValue(DataResult.success(com.mojang.datafixers.util.Unit.INSTANCE));
+            }
         }
     }
 
@@ -73,7 +80,7 @@ public abstract class ItemStackMixin {
         }
     }
 
-    @Inject(method = "getTooltipLines", at = @At("RETURN"))
+    @Inject(method = "getTooltipLines", at = @At("RETURN"), require = 0)
     private void rms$appendMemeTooltip(
             Item.TooltipContext context,
             Player player,
@@ -82,7 +89,10 @@ public abstract class ItemStackMixin {
     ) {
         List<Component> lines = cir.getReturnValue();
         if (lines != null) {
-            MemeStackHelper.appendTooltip((ItemStack) (Object) this, lines);
+            try {
+                MemeStackHelper.appendTooltip((ItemStack) (Object) this, lines);
+            } catch (UnsupportedOperationException ignored) {
+            }
         }
     }
 }

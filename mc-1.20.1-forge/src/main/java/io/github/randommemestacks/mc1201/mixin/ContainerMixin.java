@@ -9,10 +9,11 @@ import org.spongepowered.asm.mixin.Overwrite;
 public interface ContainerMixin {
     /**
      * @author RandomMemeStacks
-     * @reason Lift vanilla 64 container stack limit in 1.20.1 while keeping single-item containers at 1.
+     * @reason Forge 1.20.1 uses Mixin 0.8.5 which does not support interface injectors;
+     *         lift vanilla 64 container limit when enabled while keeping single-item containers at 1.
      */
     @Overwrite
     default int getMaxStackSize() {
-        return Math.max(64, ConfigManager.get().absoluteMaxStack);
+        return ConfigManager.get().enabled ? Math.max(64, ConfigManager.get().absoluteMaxStack) : 64;
     }
 }

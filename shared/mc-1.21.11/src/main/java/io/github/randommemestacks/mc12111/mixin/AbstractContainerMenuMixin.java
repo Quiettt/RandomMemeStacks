@@ -40,16 +40,19 @@ public abstract class AbstractContainerMenuMixin {
                 && input == ClickType.PICKUP
                 && button == 0
                 && slotIndex >= 0) {
-            ItemStack carried = this.getCarried();
-            Slot slot = this.getSlot(slotIndex);
-            if (slot != null && !carried.isEmpty()) {
-                ItemStack target = slot.getItem();
-                if (!target.isEmpty()
-                        && !ItemStack.isSameItemSameComponents(carried, target)
-                        && MemeStackHelper.isSameBaseItemIgnoringRms(carried, target)
-                        && target.getCount() < target.getMaxStackSize()) {
-                    MemeStackHelper.copyCapMetadata(target, carried);
+            try {
+                ItemStack carried = this.getCarried();
+                Slot slot = this.getSlot(slotIndex);
+                if (slot != null && !carried.isEmpty() && slot.mayPlace(carried)) {
+                    ItemStack target = slot.getItem();
+                    if (!target.isEmpty()
+                            && !ItemStack.isSameItemSameComponents(carried, target)
+                            && MemeStackHelper.isSameBaseItemIgnoringRms(carried, target)
+                            && target.getCount() < target.getMaxStackSize()) {
+                        MemeStackHelper.copyCapMetadata(target, carried);
+                    }
                 }
+            } catch (IndexOutOfBoundsException ignored) {
             }
         }
     }

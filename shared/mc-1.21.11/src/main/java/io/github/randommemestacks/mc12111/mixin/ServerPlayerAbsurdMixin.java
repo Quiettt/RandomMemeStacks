@@ -20,13 +20,16 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerAbsurdMixin {
-    @Inject(method = "die", at = @At("TAIL"))
+    @Inject(method = "die", at = @At("TAIL"), require = 0)
     private void rms$sendMemeDeathScore(DamageSource source, CallbackInfo ci) {
         RandomStackConfig cfg = ConfigManager.get();
         if (!cfg.enabled || !cfg.absurdFeatures.enabled || !cfg.absurdFeatures.enableDeathMemeRating) {
             return;
         }
         ServerPlayer player = (ServerPlayer) (Object) this;
+        if (player.connection == null) {
+            return;
+        }
         boolean zh = MemeStackHelper.isChineseLanguage();
         String msg = AbsurdEventEngine.formatDeathMemeRating(cfg, zh, ThreadLocalRandom.current());
         player.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.YELLOW));

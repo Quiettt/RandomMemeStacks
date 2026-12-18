@@ -25,7 +25,7 @@ public abstract class GuiGraphicsMixin {
     @Shadow
     public abstract int drawString(Font font, String text, int x, int y, int color, boolean dropShadow);
 
-    @Inject(method = "renderItemCount", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "renderItemCount", at = @At("HEAD"), cancellable = true, require = 0)
     private void rms$renderScaledItemCount(Font font, ItemStack stack, int x, int y, String countOverride, CallbackInfo ci) {
         if (!ConfigManager.get().enabled || countOverride != null || stack == null || stack.getCount() <= 99) {
             return;

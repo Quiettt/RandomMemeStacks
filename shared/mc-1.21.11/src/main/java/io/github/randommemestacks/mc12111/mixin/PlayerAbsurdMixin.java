@@ -20,13 +20,13 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 @Mixin(Player.class)
 public abstract class PlayerAbsurdMixin {
-    @Inject(method = "giveExperiencePoints", at = @At("TAIL"))
+    @Inject(method = "giveExperiencePoints", at = @At("TAIL"), require = 0)
     private void rms$maybeMemeXpBonus(int amount, CallbackInfo ci) {
         if (amount <= 0 || SplitContext.isInMemeXp()) {
             return;
         }
         Player self = (Player) (Object) this;
-        if (!(self instanceof ServerPlayer serverPlayer)) {
+        if (!(self instanceof ServerPlayer serverPlayer) || serverPlayer.connection == null) {
             return;
         }
         int bonus = AbsurdEventEngine.rollMemeXpBonus(ConfigManager.get(), ThreadLocalRandom.current());

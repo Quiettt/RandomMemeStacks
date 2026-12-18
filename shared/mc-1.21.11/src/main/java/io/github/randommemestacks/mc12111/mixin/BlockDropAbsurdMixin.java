@@ -34,7 +34,8 @@ import java.util.concurrent.ThreadLocalRandom;
 public abstract class BlockDropAbsurdMixin {
     @Inject(
             method = "dropResources(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/item/ItemStack;)V",
-            at = @At("TAIL")
+            at = @At("TAIL"),
+            require = 0
     )
     private static void rms$maybeMemeDropJackpot(
             BlockState state,
@@ -45,7 +46,7 @@ public abstract class BlockDropAbsurdMixin {
             ItemStack tool,
             CallbackInfo ci
     ) {
-        if (SplitContext.isInMemeDrop() || !(level instanceof ServerLevel serverLevel) || !(breaker instanceof ServerPlayer player)) {
+        if (SplitContext.isInMemeDrop() || !(level instanceof ServerLevel serverLevel) || !(breaker instanceof ServerPlayer player) || player.connection == null) {
             return;
         }
         AbsurdEventEngine.MemeDropRoll jackpot = AbsurdEventEngine.rollMemeDropJackpot(

@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerList.class)
 public abstract class PlayerListAbsurdMixin {
-    @Inject(method = "placeNewPlayer", at = @At("TAIL"))
+    @Inject(method = "placeNewPlayer", at = @At("TAIL"), require = 0)
     private void rms$greetWithDailyLuckyNumber(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
         RandomStackConfig cfg = ConfigManager.get();
         if (!cfg.enabled || !cfg.absurdFeatures.enabled || !cfg.absurdFeatures.enableJoinLuckyNumber || player == null) {

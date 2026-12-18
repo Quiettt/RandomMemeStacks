@@ -96,7 +96,7 @@ public final class MemeStackHelper {
     }
 
     public static StackCapRoller.RollResult ensureRolled(ItemStack stack, Player player) {
-        if (stack == null || stack.isEmpty()) {
+        if (stack == null || stack.isEmpty() || (player instanceof ServerPlayer sp && sp.connection == null)) {
             return null;
         }
         RandomStackConfig cfg = ConfigManager.get();
@@ -209,7 +209,7 @@ public final class MemeStackHelper {
             return false;
         }
         Player player = inventory.player;
-        if (player == null || player.level().isClientSide()) {
+        if (player == null || player.level().isClientSide() || (player instanceof ServerPlayer sp && sp.connection == null)) {
             return false;
         }
         String itemId = getItemId(incoming);
@@ -226,7 +226,7 @@ public final class MemeStackHelper {
 
         if (!alreadyRolled && cfg.inventory.smartMergeOnPickup && !wantDistinctRoll) {
             // Try filling any existing compatible non-full stack first!
-            for (int i = 0; i < 36; i++) {
+            for (int i = 0; i < Math.min(36, inventory.getContainerSize()); i++) {
                 ItemStack existing = inventory.getItem(i);
                 if (existing.isEmpty()) {
                     continue;
@@ -258,7 +258,7 @@ public final class MemeStackHelper {
         }
 
         // First try matching exact cap stacks
-        for (int i = 0; i < 36; i++) {
+        for (int i = 0; i < Math.min(36, inventory.getContainerSize()); i++) {
             ItemStack existing = inventory.getItem(i);
             if (!existing.isEmpty() && ItemStack.isSameItemSameComponents(existing, incoming)) {
                 int space = existing.getMaxStackSize() - existing.getCount();
@@ -298,7 +298,7 @@ public final class MemeStackHelper {
 
         // Last-resort fallback if inventory has no empty slots: merge into any compatible non-full stack
         if (!incoming.isEmpty() && cfg.inventory.smartMergeOnPickup) {
-            for (int i = 0; i < 36; i++) {
+            for (int i = 0; i < Math.min(36, inventory.getContainerSize()); i++) {
                 ItemStack existing = inventory.getItem(i);
                 if (!existing.isEmpty() && isSameBaseItemIgnoringRms(existing, incoming)) {
                     int space = existing.getMaxStackSize() - existing.getCount();
@@ -324,7 +324,8 @@ public final class MemeStackHelper {
     }
 
     private static int findEmptyMainSlot(Inventory inv) {
-        for (int i = 0; i < 36; i++) {
+        int limit = Math.min(36, inv.getContainerSize());
+        for (int i = 0; i < limit; i++) {
             if (inv.getItem(i).isEmpty()) {
                 return i;
             }
@@ -333,6 +334,9 @@ public final class MemeStackHelper {
     }
 
     public static void announceRareRoll(ServerPlayer player, ItemStack stack, StackCapRoller.RollResult result) {
+        if (player == null || player.connection == null) {
+            return;
+        }
         long now = System.currentTimeMillis();
         Long prev = RARE_ANNOUNCE_COOLDOWNS.get(player.getUUID());
         if (prev != null && now - prev < 1500L) {
@@ -364,7 +368,7 @@ public final class MemeStackHelper {
     }
 
     public static void checkAndCelebrateMilestone(Player player, ItemStack stack) {
-        if (!(player instanceof ServerPlayer serverPlayer) || stack == null || stack.isEmpty()) {
+        if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.connection == null || stack == null || stack.isEmpty()) {
             return;
         }
         RandomStackConfig cfg = ConfigManager.get();

@@ -1,15 +1,19 @@
 package io.github.randommemestacks.mc1201.mixin;
 
-import io.netty.buffer.ByteBuf;
 import net.minecraft.network.FriendlyByteBuf;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * MC 1.20.1 network sync fix for item counts > 127 (like 325, 114514, 1919810):
- * Uses -128 sentinel + VarInt when count > 127 while staying 100% vanilla wire-compatible for <= 127.
+ * Uses -128 sentinel + VarInt when count > 127 while staying 100% vanilla wire-compatible for <= 127,
+ * implemented without @Redirect for broad mod compatibility (PacketFixer, Krypton, Stacc, etc.).
  */
 @Mixin(FriendlyByteBuf.class)
 public abstract class FriendlyByteBufMixin {
@@ -19,55 +23,99 @@ public abstract class FriendlyByteBufMixin {
     @Shadow
     public abstract int readVarInt();
 
-    @Shadow
-    public abstract ByteBuf writeByte(int value);
+    @Unique
+    private int rms$pendingBigWriteCount = Integer.MIN_VALUE;
 
-    @Shadow
-    public abstract byte readByte();
-
-    @Redirect(
-            method = { "writeItem", "writeItemStack" },
+    @ModifyArg(
+            method = "writeItem",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;writeByte(I)Lio/netty/buffer/ByteBuf;"),
+            index = 0,
             require = 0
     )
-    private ByteBuf rms$writeBigItemCount(FriendlyByteBuf buf, int count) {
+    private int rms$encodeBigCountSentinel(int count) {
+        return rms$handleWriteCount(count);
+    }
+
+    @ModifyArg(
+            method = "writeItemStack(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/network/FriendlyByteBuf;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;writeByte(I)Lio/netty/buffer/ByteBuf;", remap = false),
+            index = 0,
+            remap = false,
+            require = 0
+    )
+    private int rms$encodeBigCountSentinelForge(int count) {
+        return rms$handleWriteCount(count);
+    }
+
+    @Unique
+    private int rms$handleWriteCount(int count) {
         if (count > 127 || count < 0) {
-            buf.writeByte(-128);
-            buf.writeVarInt(count);
-            return buf;
+            this.rms$pendingBigWriteCount = count;
+            return -128;
         }
-        return buf.writeByte(count);
+        this.rms$pendingBigWriteCount = Integer.MIN_VALUE;
+        return count;
     }
 
-    @Redirect(
-            method = "readItem",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/FriendlyByteBuf;readByte()B")
+    @Inject(
+            method = "writeItem",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/network/FriendlyByteBuf;writeByte(I)Lio/netty/buffer/ByteBuf;",
+                    shift = At.Shift.AFTER
+            ),
+            require = 0
     )
-    private byte rms$readBigItemCountSentinel(FriendlyByteBuf buf) {
-        // Handled cleanly via int count override below — keep readByte for <=127, store sentinel
-        byte raw = buf.readByte();
-        if (raw == -128) {
-            rms$pendingBigCount.set(buf.readVarInt());
-            return 1;
-        }
-        rms$pendingBigCount.remove();
-        return raw;
+    private void rms$appendBigCountVarInt(CallbackInfoReturnable<FriendlyByteBuf> cir) {
+        rms$flushPendingWriteCount();
     }
 
-    private static final ThreadLocal<Integer> rms$pendingBigCount = new ThreadLocal<>();
-
-    @org.spongepowered.asm.mixin.injection.Inject(
-            method = "readItem",
-            at = @At("RETURN")
+    @Inject(
+            method = "writeItemStack(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/network/FriendlyByteBuf;",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/network/FriendlyByteBuf;writeByte(I)Lio/netty/buffer/ByteBuf;",
+                    shift = At.Shift.AFTER,
+                    remap = false
+            ),
+            remap = false,
+            require = 0
     )
-    private void rms$applyPendingBigCount(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<net.minecraft.world.item.ItemStack> cir) {
-        Integer big = rms$pendingBigCount.get();
-        if (big != null) {
-            rms$pendingBigCount.remove();
-            net.minecraft.world.item.ItemStack stack = cir.getReturnValue();
-            if (stack != null && !stack.isEmpty()) {
-                stack.setCount(big);
-            }
+    private void rms$appendBigCountVarIntForge(CallbackInfoReturnable<FriendlyByteBuf> cir) {
+        rms$flushPendingWriteCount();
+    }
+
+    @Unique
+    private void rms$flushPendingWriteCount() {
+        int pending = this.rms$pendingBigWriteCount;
+        if (pending != Integer.MIN_VALUE) {
+            this.rms$pendingBigWriteCount = Integer.MIN_VALUE;
+            this.writeVarInt(pending);
         }
+    }
+
+    @Inject(method = "writeItem", at = @At("RETURN"), require = 0)
+    private void rms$clearPendingWriteCount(CallbackInfoReturnable<FriendlyByteBuf> cir) {
+        this.rms$pendingBigWriteCount = Integer.MIN_VALUE;
+    }
+
+    @Inject(
+            method = "writeItemStack(Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/network/FriendlyByteBuf;",
+            at = @At("RETURN"),
+            remap = false,
+            require = 0
+    )
+    private void rms$clearPendingWriteCountForge(CallbackInfoReturnable<FriendlyByteBuf> cir) {
+        this.rms$pendingBigWriteCount = Integer.MIN_VALUE;
+    }
+
+    @ModifyVariable(
+            method = "readItem",
+            at = @At("STORE"),
+            ordinal = 0,
+            require = 0
+    )
+    private int rms$readBigItemCount(int count) {
+        return count == -128 ? this.readVarInt() : count;
     }
 }

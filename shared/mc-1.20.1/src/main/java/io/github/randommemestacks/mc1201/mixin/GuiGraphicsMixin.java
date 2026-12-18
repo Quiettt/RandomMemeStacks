@@ -9,12 +9,15 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Scales and formats large stack counts (114514, 325, 67, 1.9M) cleanly inside 16x16 slots in MC 1.20.1
- * while preserving vanilla durability bar & cooldown rendering.
+ * without @Redirect so it stays compatible with HUD/GUI mods (ImmediatelyFast, Sodium, EMI/JEI/REI, etc.).
  */
 @Mixin(GuiGraphics.class)
 public abstract class GuiGraphicsMixin {
@@ -25,42 +28,69 @@ public abstract class GuiGraphicsMixin {
     @Shadow
     public abstract int drawString(Font font, String text, int x, int y, int color, boolean dropShadow);
 
-    @Redirect(
+    @Unique
+    private StackCountFormatter.FormattedCount rms$pendingFormatted;
+
+    @Inject(
             method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I"
-            )
+            at = @At("HEAD"),
+            require = 0
     )
-    private int rms$renderScaledCount(
-            GuiGraphics graphics,
-            Font font,
-            String vanillaText,
-            int vanillaX,
-            int vanillaY,
-            int color,
-            boolean shadow,
-            Font origFont,
-            ItemStack stack,
-            int slotX,
-            int slotY,
-            String countOverride
-    ) {
+    private void rms$prepareScaledCount(Font font, ItemStack stack, int slotX, int slotY, String countOverride, CallbackInfo ci) {
+        this.rms$pendingFormatted = null;
         if (!ConfigManager.get().enabled || countOverride != null || stack == null || stack.getCount() <= 99) {
-            return graphics.drawString(font, vanillaText, vanillaX, vanillaY, color, shadow);
+            return;
         }
         StackCountFormatter.FormattedCount formatted = StackCountFormatter.formatForSlot(
                 stack.getCount(),
                 ConfigManager.get().display
         );
-        if (formatted.text.isEmpty() || formatted.scale >= 0.99f) {
-            return graphics.drawString(font, vanillaText, vanillaX, vanillaY, color, shadow);
+        if (!formatted.text.isEmpty() && formatted.scale < 0.99f) {
+            this.rms$pendingFormatted = formatted;
         }
+    }
+
+    @ModifyArg(
+            method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I"
+            ),
+            index = 1,
+            require = 0
+    )
+    private String rms$suppressVanillaCountText(String vanillaText) {
+        return this.rms$pendingFormatted != null ? "" : vanillaText;
+    }
+
+    @Inject(
+            method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Ljava/lang/String;IIIZ)I",
+                    shift = At.Shift.AFTER
+            ),
+            require = 0
+    )
+    private void rms$drawScaledCount(Font font, ItemStack stack, int slotX, int slotY, String countOverride, CallbackInfo ci) {
+        StackCountFormatter.FormattedCount formatted = this.rms$pendingFormatted;
+        if (formatted == null) {
+            return;
+        }
+        this.rms$pendingFormatted = null;
         this.pose.pushPose();
         this.pose.translate(slotX + 17.0f, slotY + 17.0f, 0.0f);
         this.pose.scale(formatted.scale, formatted.scale, 1.0f);
-        int res = graphics.drawString(font, formatted.text, -font.width(formatted.text), -8, color, shadow);
+        this.drawString(font, formatted.text, -font.width(formatted.text), -8, 0xFFFFFF, true);
         this.pose.popPose();
-        return res;
+    }
+
+    @Inject(
+            method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
+            at = @At("RETURN"),
+            require = 0
+    )
+    private void rms$cleanupScaledCount(Font font, ItemStack stack, int slotX, int slotY, String countOverride, CallbackInfo ci) {
+        this.rms$pendingFormatted = null;
     }
 }

@@ -91,11 +91,14 @@ public abstract class ItemStackMixin {
         }
     }
 
-    @Inject(method = "getTooltipLines", at = @At("RETURN"))
+    @Inject(method = "getTooltipLines", at = @At("RETURN"), require = 0)
     private void rms$appendMemeTooltip(Player player, TooltipFlag flag, CallbackInfoReturnable<List<Component>> cir) {
         List<Component> lines = cir.getReturnValue();
         if (lines != null) {
-            MemeStackHelper.appendTooltip((ItemStack) (Object) this, lines);
+            try {
+                MemeStackHelper.appendTooltip((ItemStack) (Object) this, lines);
+            } catch (UnsupportedOperationException ignored) {
+            }
         }
     }
 }

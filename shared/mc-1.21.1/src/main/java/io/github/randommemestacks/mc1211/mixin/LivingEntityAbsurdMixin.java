@@ -31,13 +31,13 @@ public abstract class LivingEntityAbsurdMixin {
     @Shadow
     public abstract float getMaxHealth();
 
-    @ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true, index = 2)
+    @ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private float rms$maybeTriggerMemeCrit(float originalAmount, DamageSource source) {
         LivingEntity target = (LivingEntity) (Object) this;
         if (target.level().isClientSide || originalAmount <= 0.0f || source == null) {
             return originalAmount;
         }
-        if (!(source.getEntity() instanceof ServerPlayer attacker) || target == attacker) {
+        if (!(source.getEntity() instanceof ServerPlayer attacker) || attacker.connection == null || target == attacker) {
             return originalAmount;
         }
         boolean isBoss = this.getMaxHealth() >= 150.0f;
@@ -70,10 +70,10 @@ public abstract class LivingEntityAbsurdMixin {
         return crit.damage;
     }
 
-    @Inject(method = "completeUsingItem", at = @At("HEAD"))
+    @Inject(method = "completeUsingItem", at = @At("HEAD"), require = 0)
     private void rms$maybeTriggerMemeFoodBurst(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!(self instanceof ServerPlayer player)) {
+        if (!(self instanceof ServerPlayer player) || player.connection == null) {
             return;
         }
         ItemStack useItem = this.getUseItem();

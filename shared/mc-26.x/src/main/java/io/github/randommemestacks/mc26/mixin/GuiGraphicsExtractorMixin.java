@@ -23,7 +23,7 @@ public abstract class GuiGraphicsExtractorMixin {
     @Shadow
     public abstract void text(Font font, String text, int x, int y, int color, boolean dropShadow);
 
-    @Inject(method = "itemCount", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "itemCount", at = @At("HEAD"), cancellable = true, require = 0)
     private void rms$renderScaledItemCount(Font font, ItemStack stack, int x, int y, String countOverride, CallbackInfo ci) {
         if (!ConfigManager.get().enabled || countOverride != null || stack == null || stack.getCount() <= 99) {
             return;

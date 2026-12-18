@@ -14,7 +14,7 @@ public abstract class SlotMixin {
     @Shadow
     public abstract int getMaxStackSize();
 
-    @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("RETURN"), cancellable = true, require = 0)
     private void rms$respectStackCap(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
         if (!ConfigManager.get().enabled || stack == null || stack.isEmpty()) {
             return;
@@ -23,10 +23,10 @@ public abstract class SlotMixin {
         if (slotCap <= 1) {
             return;
         }
-        if (slotCap == 64 || slotCap == 99) {
-            cir.setReturnValue(stack.getMaxStackSize());
-        } else {
-            cir.setReturnValue(Math.min(slotCap, stack.getMaxStackSize()));
+        int stackCap = stack.getMaxStackSize();
+        int current = cir.getReturnValueI();
+        if ((slotCap == 64 || slotCap == 99) && stackCap > current) {
+            cir.setReturnValue(stackCap);
         }
     }
 }
